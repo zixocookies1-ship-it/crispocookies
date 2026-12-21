@@ -75,6 +75,7 @@ export default function ProductForm({ product }: Props) {
   );
   const [ingredients, setIngredients] = useState(product?.ingredients || "");
   const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState("");
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [toast, setToast] = useState("");
@@ -117,24 +118,38 @@ export default function ProductForm({ product }: Props) {
   };
 
   const handleImageUpload = async (files: FileList | null) => {
-    if (!files || images.length >= 5) return;
+    const remaining = 5 - images.length;
+    if (!files || files.length === 0 || remaining <= 0) return;
     setUploading(true);
+    setUploadError("");
 
-    for (let i = 0; i < files.length && images.length + i < 5; i++) {
-      const formData = new FormData();
-      formData.append("file", files[i]);
-      try {
+    try {
+      for (const file of Array.from(files).slice(0, remaining)) {
+        if (!file.type.startsWith("image/")) {
+          setUploadError(`${file.name} is not an image file.`);
+          continue;
+        }
+        const formData = new FormData();
+        formData.append("file", file);
         const res = await fetch("/api/admin/upload", {
           method: "POST",
           body: formData,
         });
-        if (res.ok) {
-          const data = await res.json();
-          setImages((prev) => [...prev, data.url]);
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          throw new Error(data.error || `Upload failed (${res.status})`);
         }
-      } catch {}
+        const data = await res.json();
+        if (!data.url) {
+          throw new Error("Upload succeeded but no image URL was returned.");
+        }
+        setImages((prev) => [...prev, data.url]);
+      }
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : "Image upload failed.");
+    } finally {
+      setUploading(false);
     }
-    setUploading(false);
   };
 
   const removeImage = (index: number) => {
@@ -363,11 +378,15 @@ export default function ProductForm({ product }: Props) {
               accept="image/*"
               multiple
               className="hidden"
-              onChange={(e) => handleImageUpload(e.target.files)}
+              onChange={(e) => {
+                handleImageUpload(e.target.files);
+                e.target.value = "";
+              }}
             />
           </div>
         )}
         {errors.images && <p className="text-xs text-[#DC2626] mt-2">{errors.images}</p>}
+        {uploadError && <p className="text-xs text-[#DC2626] mt-2">{uploadError}</p>}
         {images.length > 0 && (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 mt-4">
             {images.map((img, i) => (

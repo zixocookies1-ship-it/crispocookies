@@ -5,11 +5,15 @@ let configured = false;
 
 function ensureConfigured() {
   if (configured) return;
-  cloudinary.config({
-    cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-    api_key: process.env.CLOUDINARY_API_KEY,
-    api_secret: process.env.CLOUDINARY_API_SECRET,
-  });
+  const cloud_name = process.env.CLOUDINARY_CLOUD_NAME;
+  const api_key = process.env.CLOUDINARY_API_KEY;
+  const api_secret = process.env.CLOUDINARY_API_SECRET;
+  if (!cloud_name || !api_key || !api_secret) {
+    throw new Error(
+      "Cloudinary is not configured. Set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET."
+    );
+  }
+  cloudinary.config({ cloud_name, api_key, api_secret });
   configured = true;
 }
 
@@ -23,6 +27,7 @@ export async function uploadImage(file: Buffer, filename: string) {
         folder: FOLDER,
         public_id: filename,
         resource_type: "image",
+        timeout: 15000,
       },
       (error, result) => {
         if (error) return reject(error);

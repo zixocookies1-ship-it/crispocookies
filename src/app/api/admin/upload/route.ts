@@ -29,8 +29,13 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(result);
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Failed to upload file";
-    console.error("POST /api/admin/upload error:", message);
+    const detail = error instanceof Error ? error.message : "Failed to upload file";
+    console.error("POST /api/admin/upload error:", detail);
+    const message = /missing permissions/i.test(detail)
+      ? "Cloudinary upload is forbidden: this API key lacks create/upload permission. In Cloudinary Console → Settings → API Keys, assign the key the Master Admin role (or create a new key with that role), then update CLOUDINARY_API_KEY/SECRET."
+      : /cloud_name|api_key|api_secret/i.test(detail)
+        ? "Cloudinary credentials are invalid. Check CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET in .env.local / Vercel."
+        : detail;
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
